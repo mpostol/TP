@@ -20,7 +20,7 @@ namespace TP.ConcurrentProgramming.CommonDataConsistency.UnitTest
     public void LackOfDataConsistencyUsingManuallyCreatedThreads()
     {
       CriticalSectionLock m_ThreadsExample = new CriticalSectionLock();
-      RunConcurrentlyManualyCreatedThreads(m_ThreadsExample.NoProtectedMethod);
+      RunConcurrentlyManuallyCreatedThreads(m_ThreadsExample.NoProtectedMethod);
       Assert.IsFalse(m_ThreadsExample.IsConsistent);
     }
 
@@ -31,7 +31,7 @@ namespace TP.ConcurrentProgramming.CommonDataConsistency.UnitTest
     public void CriticalSectionImplementedUsingMonitorManuallyCreatedThreads()
     {
       CriticalSectionLock m_ThreadsExample = new CriticalSectionLock();
-      RunConcurrentlyManualyCreatedThreads(m_ThreadsExample.ProtectedMethod);
+      RunConcurrentlyManuallyCreatedThreads(m_ThreadsExample.ProtectedMethod);
       Assert.IsTrue(m_ThreadsExample.IsConsistent);
     }
 
@@ -61,7 +61,7 @@ namespace TP.ConcurrentProgramming.CommonDataConsistency.UnitTest
     /// Test lack of data consistency using manually created <seealso cref="Task"/>
     /// </summary>
     [TestMethod]
-    public void CheckConsitencyUsingTaskNoMonitor()
+    public void CheckConsistencyUsingTaskNoMonitor()
     {
       CriticalSectionLock m_ThreadsExample = new CriticalSectionLock();
       RunThreadsUsingTask(m_ThreadsExample.NoProtectedMethod);
@@ -81,7 +81,7 @@ namespace TP.ConcurrentProgramming.CommonDataConsistency.UnitTest
 
     #region Test Instrumentation
 
-    public void RunConcurrentlyManualyCreatedThreads(ParameterizedThreadStart start)
+    public void RunConcurrentlyManuallyCreatedThreads(ParameterizedThreadStart start)
     {
       if (start == null)
         throw new ArgumentNullException(nameof(start));
