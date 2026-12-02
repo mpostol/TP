@@ -11,7 +11,7 @@
 namespace TP.ConcurrentProgramming.CommonDataConsistency
 {
   /// <summary>
-  /// Code sample to examine data consistence in th concurrent programming environment
+  /// Code sample to examine data consistence in the concurrent programming environment
   /// </summary>
   public class CriticalSectionLock
   {
