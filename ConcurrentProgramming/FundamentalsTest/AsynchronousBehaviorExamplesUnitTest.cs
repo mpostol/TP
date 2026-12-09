@@ -56,26 +56,6 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
         }
       }
 
-      //[TestMethod]
-      //public void APMReadProductFromBuffer()
-      //{
-      //  using (Producer<TestingClass> _producer = new Producer<TestingClass>(new ProductFactory()))
-      //  {
-      //    List<TestingClass> _products = new List<TestingClass>();
-      //    long _counter = 0;
-      //    for (int i = 0; i < 3; i++)
-      //    {
-      //      bool _ended = false;
-      //      IAsyncResult asyncResult = _producer.BeginReadProductFromBuffer(x => _ended = true, null);
-      //      while (!_ended)
-      //        _counter++;
-      //      _products.Add(_producer.EndReadProductFromBuffer(asyncResult));
-      //    }
-      //    Assert.AreEqual<int>(3, _products.Count);
-      //    Assert.IsTrue(_counter > 1000000);
-      //  }
-      //}
-
       [TestMethod]
       public void EAPReadProductFromBufferAsyncTest()
       {

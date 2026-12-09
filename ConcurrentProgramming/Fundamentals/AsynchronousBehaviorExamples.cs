@@ -51,22 +51,6 @@ namespace TP.ConcurrentProgramming.Fundamentals
     }
 
     #endregion Event-based Asynchronous Pattern (EAP)
-
-    #region Asynchronous Programming Model Pattern (APM) - considers APM a legacy pattern. For new development, use the Task-based Asynchronous Pattern (TAP) with async and await.)
-
-    //public IAsyncResult BeginReadKeyFromKeyboardBuffer(AsyncCallback callback, object parameter)
-    //{
-    //  m_Caller = m_CriticalSection.ReadKeyFromKeyboardBuffer;
-    //  return m_Caller.BeginInvoke(callback, parameter);
-    //}
-
-    //public T EndReadKeyFromKeyboardBuffer(IAsyncResult result)
-    //{
-    //  return m_Caller.EndInvoke(result);
-    //}
-
-    #endregion Asynchronous Programming Model  Pattern (APM)
-
     #region IDisposable Support
 
     private bool disposedValue = false; // To detect redundant calls
