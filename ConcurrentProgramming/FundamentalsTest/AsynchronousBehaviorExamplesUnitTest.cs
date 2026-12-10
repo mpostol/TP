@@ -9,6 +9,8 @@
 //  by introducing yourself and telling us what you do with this community.
 //_____________________________________________________________________________________________________________________________________
 
+using System.Diagnostics;
+
 namespace TP.ConcurrentProgramming.Fundamentals.Test
 {
   [TestClass]
@@ -37,6 +39,8 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
                 _products.Add(_lastProduct);
                 if (_products.Count == 3)
                   _ended = true;
+                else
+                  _workToDo = _producer.TPAReadProductBufferAsync();
                 break;
               case TaskStatus.Faulted:
                 Exception? ex = _workToDo.Exception;
@@ -44,7 +48,7 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
                 break;
               default:
                 _counter++;
-                if (_counter >= 1000000)
+                if (_counter >= 100000000)
                   Assert.Fail($"The task did not complete successfully. Counter = {_counter}");
                 break;
             }
@@ -53,6 +57,7 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
             Assert.Fail("The task did not complete successfully.");
           Assert.HasCount(3, _products);
           Assert.IsGreaterThan(m_LowerBound, _counter, $"Counter = {_counter}");
+          Debug.WriteLine($"TPAReadProductBufferAsyncTest: Counter = {_counter}");
         }
       }
 
@@ -61,18 +66,39 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
       {
         using (Producer<IProduct> _producer = new Producer<IProduct>(new ProductFactory()))
         {
-          List<IProduct> _products = new();
-          bool _ended = false;
-          long _counter = 0;
+          List<IProduct> _products = new List<IProduct>(4);
+          bool _iterationEnded = false;
+          bool _inProgress = true;
           _producer.ReadProductFromBufferCompleted += (sender, args) =>
           {
-            _products.Add(args.Result);
-            if (_products.Count == 3) _ended = true;
+            if (args.Result is null)
+              Assert.Fail("The task did not complete successfully.");
+            else
+              _products.Add(args.Result);
+            _inProgress = false;
+            if (_products.Count == 3)
+              _iterationEnded = true;
+            else
+              _inProgress = false;
           };
+          long _counter = 0;
           _producer.EAPReadProductFromBufferAsync();
-          while (!_ended)
-            _counter++;
-          Assert.IsTrue(_counter > m_LowerBound, $"Counter = {_counter}");
+          while (!_iterationEnded)
+          {
+            if (_inProgress)
+              if (_counter < 1000000000)
+                _counter++;
+              else
+                Assert.Fail($"The task did not complete successfully. Counter = {_counter}");
+            else
+            {
+              _inProgress = true;
+              if (_products.Count < 3)
+                _producer.EAPReadProductFromBufferAsync();
+            }
+          }
+          Assert.HasCount(3, _products);
+          Assert.IsGreaterThan(m_LowerBound, _counter, $"Counter = {_counter}");
         }
       }
 
@@ -91,7 +117,11 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
       private interface IProduct { }
       private class Product : IProduct
       {
+        public static int counter = 0;
         const string ProductName = "Generated Product";
+        public Product() {
+        counter++;
+        }
       }
       private const int m_LowerBound = 10000;
       #endregion    

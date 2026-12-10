@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using TP.ConcurrentProgramming.Fundamentals;
 
-namespace TP.ConcurrentProgramming.FundamentalsTest
+namespace TP.ConcurrentProgramming.Fundamentals.Test
 {
   [TestClass]
   public class RunMethodAsynchronouslyTests

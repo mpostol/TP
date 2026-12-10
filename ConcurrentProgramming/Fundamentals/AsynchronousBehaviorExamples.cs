@@ -78,7 +78,6 @@ namespace TP.ConcurrentProgramming.Fundamentals
 
     #region private
 
-    private delegate T AsyncMethodCaller();
     private Timer m_Timer;
     private CriticalSection<T> m_CriticalSection;
 
@@ -110,8 +109,9 @@ namespace TP.ConcurrentProgramming.Fundamentals
               throw new ApplicationException("Error occurred while resetting the buffer is full event");
           if (m_numberOfProductsInBuffer > m_Capacity)
             throw new ApplicationException("Number of products in buffer is invalid");
-          if (!m_BufferIsNotEmpty.Set())          //Wake up the thread that is waiting for at least one product to be added to the buffer if applicable.
-            throw new ApplicationException("Error occurred while setting the buffer is not empty event");
+          m_BufferIsNotEmpty.Release();
+          if (m_numberOfProductsInBuffer == 0)          //Wake up the thread that is waiting for at least one product to be added to the buffer if applicable.
+            throw new ApplicationException("Error occurred while releasing the buffer is not empty semaphore");
         }
         finally
         {
@@ -122,11 +122,11 @@ namespace TP.ConcurrentProgramming.Fundamentals
 
       internal ProductType ReadProductFromBuffer()
       {
-        m_BufferIsNotEmpty.WaitOne();
+        m_BufferIsNotEmpty.Wait();
         Monitor.Enter(m_CriticalSectionLock); //Enter the critical section to ensure that only one thread can be inside the critical section at a time.
         try
         {
-          if (m_numberOfProductsInBuffer > m_Capacity || m_numberOfProductsInBuffer <= 0)
+          if ((m_numberOfProductsInBuffer > m_Capacity) || (m_numberOfProductsInBuffer <= 0))
             throw new ApplicationException($"{m_ReadIndex}, {m_WriteIndex}, {m_numberOfProductsInBuffer} - Number of products in buffer is invalid");
           if ((m_ReadIndex < 0) || (m_ReadIndex >= m_Capacity))
             throw new ApplicationException("Index of the product to be read is invalid");
@@ -134,7 +134,7 @@ namespace TP.ConcurrentProgramming.Fundamentals
           m_ReadIndex = (m_ReadIndex + 1) % m_Capacity;
           m_numberOfProductsInBuffer--;
           if (m_numberOfProductsInBuffer == 0)
-            m_BufferIsNotEmpty.Reset();         // Reset the event to indicate that the buffer is empty
+            m_BufferIsNotEmpty.Release();         // Release the semaphore to indicate that the buffer is empty
           if (m_numberOfProductsInBuffer < 0)
             throw new ApplicationException($"nameof{m_numberOfProductsInBuffer} - number of products cannot be negative.");
           if (!m_BufferIsFull.Set())            // Wake up the thread that is waiting for at least one product to be removed from the buffer, if applicable.
@@ -175,7 +175,7 @@ namespace TP.ConcurrentProgramming.Fundamentals
       private long m_numberOfProductsInBuffer = 0;
       private readonly IndexedBuffer<ProductType> m_productsBuffer = new(m_Capacity);
       private readonly ManualResetEvent m_BufferIsFull = new(initialState: true);
-      private readonly ManualResetEvent m_BufferIsNotEmpty = new(initialState: false);
+      private readonly SemaphoreSlim m_BufferIsNotEmpty = new(initialCount: 0);
       private readonly object m_CriticalSectionLock = new();
       private readonly IProductFactory<ProductType> m_Factory;
       #endregion
