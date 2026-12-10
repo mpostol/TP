@@ -10,6 +10,7 @@
 //_____________________________________________________________________________________________________________________________________
 
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 
 namespace TP.ConcurrentProgramming.Fundamentals.Test
 {
@@ -22,10 +23,10 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
       [TestMethod]
       public void TPAReadProductBufferAsyncTest()
       {
+        long _counter = 0;
         using (Producer<IProduct> _producer = new Producer<IProduct>(new ProductFactory()))
         {
           List<IProduct> _products = new List<IProduct>();
-          long _counter = 0;
           bool _ended = false;
           Task<IProduct>? _workToDo = _producer.TPAReadProductBufferAsync();
           while (!_ended)
@@ -57,13 +58,15 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
             Assert.Fail("The task did not complete successfully.");
           Assert.HasCount(3, _products);
           Assert.IsGreaterThan(m_LowerBound, _counter, $"Counter = {_counter}");
-          Debug.WriteLine($"TPAReadProductBufferAsyncTest: Counter = {_counter}");
         }
+        Debug.WriteLine($"TPAReadProductBufferAsyncTest: Counter = {_counter}");
       }
 
       [TestMethod]
       public void EAPReadProductFromBufferAsyncTest()
       {
+
+        long _counter = 0;
         using (Producer<IProduct> _producer = new Producer<IProduct>(new ProductFactory()))
         {
           List<IProduct> _products = new List<IProduct>(4);
@@ -81,7 +84,6 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
             else
               _inProgress = false;
           };
-          long _counter = 0;
           _producer.EAPReadProductFromBufferAsync();
           while (!_iterationEnded)
           {
@@ -100,6 +102,7 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
           Assert.HasCount(3, _products);
           Assert.IsGreaterThan(m_LowerBound, _counter, $"Counter = {_counter}");
         }
+        Debug.WriteLine($"EAPReadProductFromBufferAsyncTest: Counter = {_counter}");
       }
 
       #region private instrumentation

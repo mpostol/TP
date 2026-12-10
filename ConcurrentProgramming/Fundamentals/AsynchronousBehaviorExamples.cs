@@ -94,28 +94,19 @@ namespace TP.ConcurrentProgramming.Fundamentals
       internal void AddProductToBuffer()
       {
         ProductType product = m_Factory.Create(); // Generate a product using the provided factory.
-        if (!m_BufferIsFull.WaitOne())            //Buffer is full so wait as long as at least one product from the buffer will be removed.
-          throw new ApplicationException("error while waiting as long as the buffer will not be full");
-        Monitor.Enter(m_CriticalSectionLock);     //Enter the critical section to ensure that only one thread can be inside the critical section at a time.
+        m_BufferIsFull.Wait();                    //Buffer is full so wait as long as at least one product from the buffer will be removed.
+        Monitor.Enter(m_CriticalSectionLockObject);     //Enter the critical section to ensure that only one thread can be inside the critical section at a time.
         try
         {
-          if (m_numberOfProductsInBuffer >= m_Capacity)
-            throw new ApplicationException("Number of products in buffer is invalid");
+          if ((m_WriteIndex < 0) || (m_WriteIndex >= m_Capacity))
+            throw new ApplicationException("Index of the product to be written is invalid");
           m_productsBuffer[m_WriteIndex] = product;
           m_WriteIndex = (m_WriteIndex + 1) % m_Capacity;
-          m_numberOfProductsInBuffer++;
-          if (m_numberOfProductsInBuffer == m_Capacity)
-            if (!m_BufferIsFull.Reset())         //Reset the event to indicate that the buffer is full
-              throw new ApplicationException("Error occurred while resetting the buffer is full event");
-          if (m_numberOfProductsInBuffer > m_Capacity)
-            throw new ApplicationException("Number of products in buffer is invalid");
           m_BufferIsNotEmpty.Release();
-          if (m_numberOfProductsInBuffer == 0)          //Wake up the thread that is waiting for at least one product to be added to the buffer if applicable.
-            throw new ApplicationException("Error occurred while releasing the buffer is not empty semaphore");
         }
         finally
         {
-          Monitor.Exit(m_CriticalSectionLock);    //Exit the critical section to allow other threads to enter the critical section.
+          Monitor.Exit(m_CriticalSectionLockObject);    //Exit the critical section to allow other threads to enter the critical section.
         }
 
       }
@@ -123,29 +114,21 @@ namespace TP.ConcurrentProgramming.Fundamentals
       internal ProductType ReadProductFromBuffer()
       {
         m_BufferIsNotEmpty.Wait();
-        Monitor.Enter(m_CriticalSectionLock); //Enter the critical section to ensure that only one thread can be inside the critical section at a time.
+        Monitor.Enter(m_CriticalSectionLockObject); //Enter the critical section to ensure that only one thread can be inside the critical section at a time.
         try
         {
-          if ((m_numberOfProductsInBuffer > m_Capacity) || (m_numberOfProductsInBuffer <= 0))
-            throw new ApplicationException($"{m_ReadIndex}, {m_WriteIndex}, {m_numberOfProductsInBuffer} - Number of products in buffer is invalid");
           if ((m_ReadIndex < 0) || (m_ReadIndex >= m_Capacity))
             throw new ApplicationException("Index of the product to be read is invalid");
           ProductType _product = m_productsBuffer[m_ReadIndex];
           m_ReadIndex = (m_ReadIndex + 1) % m_Capacity;
-          m_numberOfProductsInBuffer--;
-          if (m_numberOfProductsInBuffer == 0)
-            m_BufferIsNotEmpty.Release();         // Release the semaphore to indicate that the buffer is empty
-          if (m_numberOfProductsInBuffer < 0)
-            throw new ApplicationException($"nameof{m_numberOfProductsInBuffer} - number of products cannot be negative.");
-          if (!m_BufferIsFull.Set())            // Wake up the thread that is waiting for at least one product to be removed from the buffer, if applicable.
-            throw new ApplicationException();
+          m_BufferIsFull.Release();// Wake up the thread that is waiting for at least one product to be removed from the buffer, if applicable.
           if (_product is null)
             throw new ApplicationException($"{nameof(_product)} is null");
           return _product;
         }
         finally
         {
-          Monitor.Exit(m_CriticalSectionLock);  //Exit the critical section to allow other threads to enter the critical section.
+          Monitor.Exit(m_CriticalSectionLockObject);  //Exit the critical section to allow other threads to enter the critical section.
         }
       }
 
@@ -172,11 +155,10 @@ namespace TP.ConcurrentProgramming.Fundamentals
       private const int m_Capacity = 10;
       private int m_WriteIndex = 0;
       private int m_ReadIndex = 0;
-      private long m_numberOfProductsInBuffer = 0;
       private readonly IndexedBuffer<ProductType> m_productsBuffer = new(m_Capacity);
-      private readonly ManualResetEvent m_BufferIsFull = new(initialState: true);
+      private readonly SemaphoreSlim m_BufferIsFull = new(initialCount: m_Capacity);
       private readonly SemaphoreSlim m_BufferIsNotEmpty = new(initialCount: 0);
-      private readonly object m_CriticalSectionLock = new();
+      private readonly object m_CriticalSectionLockObject = new();
       private readonly IProductFactory<ProductType> m_Factory;
       #endregion
     }
