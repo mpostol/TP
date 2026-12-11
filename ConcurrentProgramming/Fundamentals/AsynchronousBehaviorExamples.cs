@@ -106,8 +106,10 @@ namespace TP.ConcurrentProgramming.Fundamentals
       /// <exception cref="ApplicationException">Error occurred while generating a product or introducing it to the buffer</exception>
       internal void AddProductToBuffer()
       {
-        ProductType product = m_Factory.Create(); // Generate a product using the provided factory.
-        m_BufferIsFull.Wait();                    //Buffer is full so wait as long as at least one product from the buffer will be removed.
+        ProductType product = m_Factory.Create();       // Generate a product using the provided factory.
+        if (product is null)                            // Check if the product is null, which indicates an error in the product generation.
+          throw new ApplicationException($"{nameof(product)} is null");
+        m_BufferIsFull.Wait();                          //Buffer is full so wait as long as at least one product from the buffer will be removed.
         Monitor.Enter(m_CriticalSectionLockObject);     //Enter the critical section to ensure that only one thread can be inside the critical section at a time.
         try
         {
@@ -119,23 +121,23 @@ namespace TP.ConcurrentProgramming.Fundamentals
         }
         finally
         {
-          Monitor.Exit(m_CriticalSectionLockObject);    //Exit the critical section to allow other threads to enter the critical section.
+          Monitor.Exit(m_CriticalSectionLockObject); //Exit the critical section to allow other threads to enter the critical section.
         }
 
       }
 
       internal ProductType ReadProductFromBuffer()
       {
-        m_BufferIsNotEmpty.Wait();
-        Monitor.Enter(m_CriticalSectionLockObject); //Enter the critical section to ensure that only one thread can be inside the critical section at a time.
+        m_BufferIsNotEmpty.Wait();                   //Buffer is empty so wait as long as at least one product will be added to the buffer.
+        Monitor.Enter(m_CriticalSectionLockObject);  //Enter the critical section to ensure that only one thread can be inside the critical section at a time.
         try
         {
           if ((m_ReadIndex < 0) || (m_ReadIndex >= m_Capacity))
             throw new ApplicationException("Index of the product to be read is invalid");
           ProductType _product = m_productsBuffer[m_ReadIndex];
           m_ReadIndex = (m_ReadIndex + 1) % m_Capacity;
-          m_BufferIsFull.Release();// Wake up the thread that is waiting for at least one product to be removed from the buffer, if applicable.
-          if (_product is null)
+          m_BufferIsFull.Release();                  // Wake up the thread that is waiting for at least one product to be removed from the buffer, if applicable.
+          if (_product is null)                      // Check if the product is null, which indicates an error in the buffer management.
             throw new ApplicationException($"{nameof(_product)} is null");
           return _product;
         }
@@ -156,21 +158,27 @@ namespace TP.ConcurrentProgramming.Fundamentals
       }
 
       #region private instrumentation
-      private class IndexedBuffer<Type>
+      private class IndexedBuffer<TBuffer>
       {
         public IndexedBuffer(int capacity)
         {
-          _dane = new Type[capacity];
+          _dane = new TBuffer[capacity];
         }
-        public Type this[int index]
+        public TBuffer this[int index]
         {
           get { return _dane[index]; }
           set { _dane[index] = value; }
         }
 
-        public bool IndexedBufferConsistent { get { return (_dane[0].GetType() != typeof(Type)); } }
+        public bool IndexedBufferConsistent 
+        {
+          get
+          {
+            return (_dane[0].GetType() != typeof(TBuffer));  //The buffer is consistent if the first element is not of the default type, indicating that it has been populated with valid products.
+          }
+        } 
 
-        private readonly Type[] _dane;
+        private readonly TBuffer[] _dane;
       }
       private const int m_Capacity = 10;
       private int m_WriteIndex = 0;

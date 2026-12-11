@@ -36,6 +36,7 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
               case TaskStatus.RanToCompletion:
                 Assert.IsTrue(_workToDo.IsCompletedSuccessfully);
                 IProduct _lastProduct = _workToDo.Result;
+                // Thread.Sleep(3000); // Wait for the producer to generate a new product before reading the buffer again.
                 Assert.IsNotNull(_lastProduct);
                 _products.Add(_lastProduct);
                 if (_products.Count == 3)
