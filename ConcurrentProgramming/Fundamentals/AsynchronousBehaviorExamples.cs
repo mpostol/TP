@@ -9,9 +9,12 @@
 //  by introducing yourself and telling us what you do with this community.
 //_____________________________________________________________________________________________________________________________________
 
+using System.Diagnostics;
+using System.Linq;
+
 namespace TP.ConcurrentProgramming.Fundamentals
 {
-  public class Producer<T> : IDisposable
+  public class ProductsBuffer<Type> : IDisposable
   {
     /// <summary>
     /// Producer constructor. It creates a producer that generates products of type T using the provided factory. 
@@ -21,15 +24,15 @@ namespace TP.ConcurrentProgramming.Fundamentals
     /// <param name="factory">
     /// The factory used to create products of type T.
     /// </param>
-    public Producer(IProductFactory<T> factory)
+    public ProductsBuffer(IProductFactory<Type> factory)
     {
-      m_CriticalSection = new CriticalSection<T>(factory);
+      m_CriticalSection = new CriticalSection<Type>(factory);
       m_Timer = new Timer(x => m_CriticalSection.AddProductToBuffer(), null, 0, 200);
     }
 
     #region Task-based Asynchronous Pattern (TAP)
 
-    public async Task<T> TPAReadProductBufferAsync()
+    public async Task<Type> TPAReadProductBufferAsync()
     {
       return await Task.Run(m_CriticalSection.ReadProductFromBuffer);
     }
@@ -38,14 +41,14 @@ namespace TP.ConcurrentProgramming.Fundamentals
 
     #region Event-based Asynchronous Pattern (EAP)
 
-    public event EventHandler<InstanceCreationCompletedEventArgs<T>>? ReadProductFromBufferCompleted;
+    public event EventHandler<InstanceCreationCompletedEventArgs<Type>>? ReadProductFromBufferCompleted;
 
     public void EAPReadProductFromBufferAsync()
     {
       ThreadPool.QueueUserWorkItem(x =>
       {
-        T _product = m_CriticalSection.ReadProductFromBuffer();
-        ReadProductFromBufferCompleted?.Invoke(this, new InstanceCreationCompletedEventArgs<T>(_product));
+        Type _product = m_CriticalSection.ReadProductFromBuffer();
+        ReadProductFromBufferCompleted?.Invoke(this, new InstanceCreationCompletedEventArgs<Type>(_product));
       }
       );
     }
@@ -76,10 +79,20 @@ namespace TP.ConcurrentProgramming.Fundamentals
 
     #endregion IDisposable Support
 
+    #region debug instrumentation
+
+    [Conditional("DEBUG")]
+    public void IsConsitent(Action<bool> debugCheckConsistency)
+    {
+      debugCheckConsistency(m_CriticalSection.Isconsitent());
+    }
+
+    #endregion
+
     #region private
 
     private Timer m_Timer;
-    private CriticalSection<T> m_CriticalSection;
+    private CriticalSection<Type> m_CriticalSection;
 
     private class CriticalSection<ProductType> : IDisposable
     {
@@ -137,6 +150,10 @@ namespace TP.ConcurrentProgramming.Fundamentals
         m_BufferIsFull.Dispose();
         m_BufferIsNotEmpty.Dispose();
       }
+      internal bool Isconsitent()
+      {
+        return m_productsBuffer.IndexedBufferConsistent;
+      }
 
       #region private instrumentation
       private class IndexedBuffer<Type>
@@ -150,6 +167,9 @@ namespace TP.ConcurrentProgramming.Fundamentals
           get { return _dane[index]; }
           set { _dane[index] = value; }
         }
+
+        public bool IndexedBufferConsistent { get { return (_dane[0].GetType() != typeof(Type)); } }
+
         private readonly Type[] _dane;
       }
       private const int m_Capacity = 10;

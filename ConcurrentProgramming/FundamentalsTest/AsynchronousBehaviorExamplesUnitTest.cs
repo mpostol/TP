@@ -24,12 +24,12 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
       public void TPAReadProductBufferAsyncTest()
       {
         long _counter = 0;
-        using (Producer<IProduct> _producer = new Producer<IProduct>(new ProductFactory()))
+        using (ProductsBuffer<IProduct> _buffer = new ProductsBuffer<IProduct>(new ProductFactory()))
         {
           List<IProduct> _products = new List<IProduct>();
-          bool _ended = false;
-          Task<IProduct>? _workToDo = _producer.TPAReadProductBufferAsync();
-          while (!_ended)
+          bool _iterationEnded = false;
+          Task<IProduct>? _workToDo = _buffer.TPAReadProductBufferAsync();
+          while (!_iterationEnded)
           {
             switch (_workToDo.Status)
             {
@@ -39,9 +39,9 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
                 Assert.IsNotNull(_lastProduct);
                 _products.Add(_lastProduct);
                 if (_products.Count == 3)
-                  _ended = true;
+                  _iterationEnded = true;
                 else
-                  _workToDo = _producer.TPAReadProductBufferAsync();
+                  _workToDo = _buffer.TPAReadProductBufferAsync();
                 break;
               case TaskStatus.Faulted:
                 Exception? ex = _workToDo.Exception;
@@ -57,52 +57,61 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
           if ((_workToDo is null) || (_workToDo.Status != TaskStatus.RanToCompletion))
             Assert.Fail("The task did not complete successfully.");
           Assert.HasCount(3, _products);
+          Assert.IsExactInstanceOfType(_products[0], typeof(Product));
+          Assert.IsExactInstanceOfType(_products[1], typeof(Product));
+          Assert.IsExactInstanceOfType(_products[2], typeof(Product));
+          bool _bufferConsistent = false;
+          _buffer.IsConsitent(obj => _bufferConsistent = obj);
+          Assert.IsTrue(_bufferConsistent, "Buffer is not consistent");
           Assert.IsGreaterThan(m_LowerBound, _counter, $"Counter = {_counter}");
         }
-        Debug.WriteLine($"TPAReadProductBufferAsyncTest: Counter = {_counter}");
+        Debug.WriteLine($"Empty cycles = {_counter}");
       }
 
       [TestMethod]
       public void EAPReadProductFromBufferAsyncTest()
       {
-
         long _counter = 0;
-        using (Producer<IProduct> _producer = new Producer<IProduct>(new ProductFactory()))
+        using (ProductsBuffer<IProduct> _buffer = new ProductsBuffer<IProduct>(new ProductFactory()))
         {
-          List<IProduct> _products = new List<IProduct>(4);
-          bool _iterationEnded = false;
-          bool _inProgress = true;
-          _producer.ReadProductFromBufferCompleted += (sender, args) =>
+          List<IProduct> _products = new List<IProduct>();
+          bool _iteration = true;
+          bool _inProgress = false;
+          _buffer.ReadProductFromBufferCompleted += (sender, args) =>
           {
-            if (args.Result is null)
-              Assert.Fail("The task did not complete successfully.");
+            if (args.Result.GetType() != typeof(Product))
+              Assert.Fail("Returned type is not expected");
             else
               _products.Add(args.Result);
-            _inProgress = false;
             if (_products.Count == 3)
-              _iterationEnded = true;
+              _iteration = false;
             else
               _inProgress = false;
           };
-          _producer.EAPReadProductFromBufferAsync();
-          while (!_iterationEnded)
+          while (_iteration)
           {
-            if (_inProgress)
-              if (_counter < 1000000000)
-                _counter++;
-              else
+            if (_inProgress) // wait for the event to be raised
+            {
+              _counter++;
+              if (_counter >= 1000000000)
                 Assert.Fail($"The task did not complete successfully. Counter = {_counter}");
+            }
             else
             {
               _inProgress = true;
-              if (_products.Count < 3)
-                _producer.EAPReadProductFromBufferAsync();
+              _buffer.EAPReadProductFromBufferAsync();
             }
           }
           Assert.HasCount(3, _products);
+          Assert.IsExactInstanceOfType(_products[0], typeof(Product));
+          Assert.IsExactInstanceOfType(_products[1], typeof(Product));
+          Assert.IsExactInstanceOfType(_products[2], typeof(Product));
+          bool _bufferConsistent = false;
+          _buffer.IsConsitent(obj => _bufferConsistent = obj);
+          Assert.IsTrue(_bufferConsistent, "Buffer is not consistent");
           Assert.IsGreaterThan(m_LowerBound, _counter, $"Counter = {_counter}");
         }
-        Debug.WriteLine($"EAPReadProductFromBufferAsyncTest: Counter = {_counter}");
+        Debug.WriteLine($"Empty cycles = {_counter}");
       }
 
       #region private instrumentation
@@ -122,8 +131,9 @@ namespace TP.ConcurrentProgramming.Fundamentals.Test
       {
         public static int counter = 0;
         const string ProductName = "Generated Product";
-        public Product() {
-        counter++;
+        public Product()
+        {
+          counter++;
         }
       }
       private const int m_LowerBound = 10000;
